@@ -124,7 +124,14 @@ function redraw_rail_graph()
     end
 end
 
+TICKS_BETWEEN_DRAW_TRAINS = 60
+local drawn_trains = {}
+
 function draw_all_trains()
+    for i = 1, #drawn_trains do
+        drawn_trains[i].destroy()
+    end
+    drawn_trains = {}
     local train_manager = game.train_manager
     local zoom_scale = current_zoom_scale()
 
@@ -154,16 +161,16 @@ function draw_all_trains()
                 end
             end
 
-            rendering.draw_sprite({
+            table.insert(drawn_trains, rendering.draw_sprite({
                 sprite = sprite,
                 x_scale = zoom_scale,
                 y_scale = zoom_scale,
-                time_to_live = 1,
+                time_to_live = TICKS_BETWEEN_DRAW_TRAINS,
                 target = carriage,
                 surface = carriage.surface,
                 render_mode = "chart",
                 render_layer = layer,
-            })
+            }))
         end
     end
 end
@@ -178,6 +185,7 @@ script.on_event(defines.events.on_built_entity,
 
 local prev_zoom_scale = nil
 local ticks_since_changed_zoom = 0
+local ticks_until_draw_trains = 0
 
 -- TODO instead of drawing every tick, could add a sprite when train spawns,
 -- and then update scale when zoom level changes
@@ -186,6 +194,7 @@ script.on_event(defines.events.on_tick,
     function(event)
         local zoom_scale = current_zoom_scale()
         if zoom_scale ~= prev_zoom_scale then
+            ticks_until_draw_trains = 0
             ticks_since_changed_zoom = ticks_since_changed_zoom + 1
             if ticks_since_changed_zoom > 100 then
                 ticks_since_changed_zoom = 0
@@ -193,6 +202,10 @@ script.on_event(defines.events.on_tick,
                 redraw_rail_graph()
             end
         end
-        draw_all_trains()
+        ticks_until_draw_trains = ticks_until_draw_trains - 1
+        if ticks_until_draw_trains <= 0 then
+            ticks_until_draw_trains = TICKS_BETWEEN_DRAW_TRAINS
+            draw_all_trains()
+        end
     end
 )
